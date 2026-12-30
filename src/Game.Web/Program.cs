@@ -15,5 +15,6 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 builder.Services.AddScoped<ParStore>();
+builder.Services.AddScoped<ScoreStore>();
 
 await builder.Build().RunAsync();

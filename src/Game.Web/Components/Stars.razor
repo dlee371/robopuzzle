@@ -1,0 +1,5 @@
+<span class="stars" role="img" aria-label="@($"{Count} of 3 stars")">@(new string('★', Count))<span class="off">@(new string('★', 3 - Count))</span></span>
+
+@code {
+    [Parameter, EditorRequired] public int Count { get; set; }
+}

@@ -2,6 +2,7 @@
 @page "/level/{Id:int}"
 @implements IDisposable
 @inject ParStore Pars
+@inject ScoreStore Scores
 
 @if (_level is null)
 {
@@ -21,8 +22,23 @@
         {
             <span class="par">Par @_par.Cost s <em>@(_par.Kind == ParKind.Optimal ? "Optimal" : "Best known")</em></span>
         }
+        @if (Scores.BestFor(_level.Id) is { } best)
+        {
+            <span class="best">Your best @best s
+                @if (_par is not null)
+                {
+                    <Stars Count="Scoring.Stars(best, _par.Cost)" />
+                }
+            </span>
+        }
     </p>
 </div>
+
+@if (_comparing is not null && _par is not null)
+{
+    <CompareView Level="_level" PlayerRun="_comparing" Par="_par" OnClose="() => _comparing = null" />
+    return;
+}
 
 <div class="game">
     <div class="stage">
@@ -54,7 +70,8 @@
             <RobotStatus State="_playback.State" />
         </div>
 
-        <ResultMessage Level="_level" Par="_par" Result="_playback.Result" />
+        <ResultMessage Level="_level" Par="_par" Result="_playback.Result" IsNewBest="_isNewBest"
+                       OnCompare="() => _comparing = _playback.Result" />
     </div>
 
     <aside>
@@ -80,6 +97,8 @@
 @code {
     private Level? _level;
     private Par? _par;
+    private RunResult? _comparing;
+    private bool _isNewBest;
     private ProgramEditor _editor = new();
     private Playback _playback = null!;
 
@@ -95,6 +114,7 @@
         _editor = new ProgramEditor();
         _playback.Reset();
 
+        _comparing = null;
         _par = null;
         if (level is null) return;
         var par = await Pars.FindAsync(level.Id);
@@ -108,8 +128,25 @@
     }
 
     private RunResult Simulate() => Simulator.Run(_level!, _editor.Commands);
-    private Task Play() => _playback.PlayAsync(Simulate);
-    private Task Step() => _playback.StepAsync(Simulate);
+
+    private async Task Play()
+    {
+        await _playback.PlayAsync(Simulate);
+        await SaveIfComplete();
+    }
+
+    private async Task Step()
+    {
+        await _playback.StepAsync(Simulate);
+        await SaveIfComplete();
+    }
+
+    private async Task SaveIfComplete()
+    {
+        if (_playback.Result is not { Outcome: Outcome.Complete } result) return;
+        var isFirst = Scores.BestFor(_level!.Id) is null;
+        _isNewBest = await Scores.RecordAsync(_level.Id, result.Cost) && !isFirst;
+    }
 
     public void Dispose() => _playback.Dispose();
 }

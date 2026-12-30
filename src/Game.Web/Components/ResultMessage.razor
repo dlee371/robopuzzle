@@ -4,10 +4,22 @@
     {
         case Outcome.Complete:
             <div class="message good">
+                @if (Par is not null)
+                {
+                    <Stars Count="Scoring.Stars(Result.Cost, Par.Cost)" />
+                }
                 <strong>Level complete in @Result.Cost seconds.</strong>
                 @if (Par is not null)
                 {
                     <span>@Comparison(Result.Cost, Par)</span>
+                }
+                @if (IsNewBest)
+                {
+                    <span>New personal best!</span>
+                }
+                @if (Par is not null)
+                {
+                    <button type="button" @onclick="OnCompare">Compare with the robot</button>
                 }
                 @if (Levels.Find(Level.Id + 1) is { } next)
                 {
@@ -34,6 +46,8 @@
     [Parameter, EditorRequired] public Level Level { get; set; } = null!;
     [Parameter] public Par? Par { get; set; }
     [Parameter] public RunResult? Result { get; set; }
+    [Parameter] public bool IsNewBest { get; set; }
+    [Parameter] public EventCallback OnCompare { get; set; }
 
     private static string Comparison(int cost, Par par) => (par.Kind, cost - par.Cost) switch
     {

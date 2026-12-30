@@ -1,0 +1,90 @@
+@* Replays the player's run beside the optimizer's, on one shared clock. *@
+@implements IDisposable
+
+<section class="compare" aria-label="Side-by-side replay">
+    <div class="controls">
+        <button type="button" class="primary" @onclick="Toggle">@(_cancel is not null ? "Pause" : _second >= Length ? "Replay" : "Play")</button>
+        <button type="button" disabled="@(_second == 0)" @onclick="Restart">Restart</button>
+        <label>
+            Speed
+            <select @bind="_speed">
+                <option value="1">1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+                <option value="10">10×</option>
+            </select>
+        </label>
+        <span class="clock">@_second<small> s</small></span>
+        <button type="button" class="back" @onclick="OnClose">Back to my program</button>
+    </div>
+
+    <div class="compare-decks">
+        @foreach (var (name, run) in Runs)
+        {
+            var moment = Timeline.At(run, _second);
+            var done = _second >= run.Cost;
+            <article>
+                <header>
+                    <h2>@name: @run.Cost s</h2>
+                    <Stars Count="Scoring.Stars(run.Cost, Par.Cost)" />
+                </header>
+                <DeckView Level="Level" State="moment.State" RobotAt="moment.RobotAt" MoveMilliseconds="_second == 0 ? 0 : TickMilliseconds" />
+                <p class="now @(done ? "done" : "")">@(done ? $"Finished at {run.Cost} s" : $"{moment.CommandIndex + 1}. {run.Steps[moment.CommandIndex].Command}")</p>
+            </article>
+        }
+    </div>
+</section>
+
+@code {
+    private const int MillisecondsPerRobotSecond = 180;
+
+    private int _second;
+    private int _speed = 2;
+    private RunResult _robotRun = null!;
+    private CancellationTokenSource? _cancel;
+
+    [Parameter, EditorRequired] public Level Level { get; set; } = null!;
+    [Parameter, EditorRequired] public RunResult PlayerRun { get; set; } = null!;
+    [Parameter, EditorRequired] public Par Par { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private int Length => Math.Max(PlayerRun.Cost, _robotRun.Cost);
+    private int TickMilliseconds => MillisecondsPerRobotSecond / _speed;
+    private IEnumerable<(string, RunResult)> Runs => [("You", PlayerRun), ("Robot", _robotRun)];
+
+    protected override void OnInitialized() => _robotRun = Simulator.Run(Level, Par.Program);
+
+    private async Task Toggle()
+    {
+        if (_cancel is not null)
+        {
+            Stop();
+            return;
+        }
+
+        if (_second >= Length) _second = 0;
+        var cancel = _cancel = new CancellationTokenSource();
+        while (_second < Length)
+        {
+            _second++;
+            StateHasChanged();
+            await Task.Delay(TickMilliseconds);
+            if (cancel.IsCancellationRequested) return;
+        }
+        _cancel = null;
+    }
+
+    private void Restart()
+    {
+        Stop();
+        _second = 0;
+    }
+
+    private void Stop()
+    {
+        _cancel?.Cancel();
+        _cancel = null;
+    }
+
+    public void Dispose() => Stop();
+}
