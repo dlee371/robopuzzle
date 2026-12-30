@@ -1,0 +1,3 @@
+* text=auto
+# Published scripts are checked by hash, so Git must never change their line endings.
+*.js binary
