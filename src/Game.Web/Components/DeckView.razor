@@ -1,6 +1,6 @@
 @* The robot deck. The drawing is SVG, with real HTML buttons laid over it so that
    keyboards and screen readers work without extra code. *@
-<div class="deck">
+<div class="deck"><div class="deck-inner">
     <svg viewBox="0 0 @Width @Height" aria-hidden="true">
         <rect x="108" y="26" width="756" height="490" rx="14" class="plate" />
         @for (var column = 1; column <= Well.ColumnCount; column++)
@@ -26,6 +26,7 @@
             var used = Level.Deliveries.Any(d => d.Reagent == reagent);
             <g transform="translate(@CenterX(0) @CenterY(Deck.Source(reagent).Y))" class="@(used ? "" : "unused")">
                 <rect x="-42" y="-25" width="84" height="50" rx="9" class="source @reagent.ToString().ToLowerInvariant()" />
+                <path d="@ReagentPattern.InRectangle(reagent, 72, 44)" class="pattern" stroke-width="@(reagent == Reagent.S3 ? 5 : 3)" />
                 <text y="5" class="station-label on-fill">@reagent</text>
             </g>
         }
@@ -33,6 +34,11 @@
             <rect x="-42" y="-25" width="84" height="50" rx="9" class="station" />
             <text y="5" class="station-label">Waste</text>
         </g>
+
+        @if (Highlight is { } spot)
+        {
+            <rect x="@(CenterX(spot.X) - (spot.X == 0 ? 46 : 30))" y="@(CenterY(spot.Y) - 30)" width="@(spot.X == 0 ? 92 : 60)" height="60" rx="16" class="highlight" />
+        }
 
         <g class="robot" style="transform: translate(@(CenterX(RobotAt.X))px, @(CenterY(RobotAt.Y))px); transition-duration: @(MoveMilliseconds)ms">
             <rect x="-29" y="-29" width="58" height="58" rx="15" class="robot-head" />
@@ -86,7 +92,7 @@
             }
         </div>
     }
-</div>
+</div></div>
 
 @code {
     private const int Width = 872, Height = 522;
@@ -108,6 +114,9 @@
     [Parameter] public Position RobotAt { get; set; }
     [Parameter] public int MoveMilliseconds { get; set; }
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>A place to point out during the tutorial.</summary>
+    [Parameter] public Position? Highlight { get; set; }
 
     /// <summary>Leave this unset to show a deck that can't be clicked.</summary>
     [Parameter] public EventCallback<Command> OnCommand { get; set; }

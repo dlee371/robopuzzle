@@ -12,10 +12,11 @@
             <NavLink href="@($"level/{level.Id}")" title="@level.Name"
                      aria-label="@($"Level {level.Id}, {level.Name}{(stars is null ? "" : $", {stars} of 3 stars")}")">
                 @level.Id
-                <span class="nav-stars" aria-hidden="true">@(new string('★', stars ?? 0))</span>
+                <span class="nav-stars" aria-hidden="true">@(new string('★', stars ?? 0))<span class="off">@(new string('★', 3 - (stars ?? 0)))</span></span>
             </NavLink>
         }
     </nav>
+    <NavLink class="about" href="about">About</NavLink>
 </header>
 <main>@Body</main>
 

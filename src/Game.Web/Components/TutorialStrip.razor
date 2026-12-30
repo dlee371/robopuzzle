@@ -1,0 +1,10 @@
+<section class="tutorial" aria-label="Tutorial">
+    <span class="count">Step @Step.Number of @Tutorial.StepCount</span>
+    <p role="status">@Step.Text</p>
+    <button type="button" @onclick="OnSkip">Skip tutorial</button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TutorialStep Step { get; set; } = null!;
+    [Parameter] public EventCallback OnSkip { get; set; }
+}

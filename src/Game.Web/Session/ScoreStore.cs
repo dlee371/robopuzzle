@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.JSInterop;
 
 namespace Game.Web.Session;
 
@@ -7,7 +6,7 @@ namespace Game.Web.Session;
 /// The player's best time for each level, saved in the browser's localStorage.
 /// If storage is blocked or damaged, scores still work until the page closes.
 /// </summary>
-public sealed class ScoreStore(IJSRuntime js)
+public sealed class ScoreStore(BrowserStorage storage)
 {
     private const string Key = "lab-robot-puzzle.best-times";
 
@@ -28,14 +27,7 @@ public sealed class ScoreStore(IJSRuntime js)
 
         _best[levelId] = cost;
         Changed?.Invoke();
-        try
-        {
-            await js.InvokeVoidAsync("localStorage.setItem", Key, JsonSerializer.Serialize(_best));
-        }
-        catch (JSException)
-        {
-            // Private windows and full storage can refuse. The score stays in memory.
-        }
+        await storage.WriteAsync(Key, JsonSerializer.Serialize(_best));
         return true;
     }
 
@@ -43,14 +35,13 @@ public sealed class ScoreStore(IJSRuntime js)
     {
         try
         {
-            var json = await js.InvokeAsync<string?>("localStorage.getItem", Key);
-            if (json is null) return;
+            if (await storage.ReadAsync(Key) is not { } json) return;
             var saved = JsonSerializer.Deserialize<Dictionary<int, int>>(json) ?? [];
             _best = saved.Where(entry => entry.Value > 0).ToDictionary();
         }
-        catch (Exception error) when (error is JSException or JsonException)
+        catch (JsonException)
         {
-            // Storage is blocked, or something else changed the saved text. Start fresh.
+            // Something else changed the saved text. Start fresh.
         }
         Changed?.Invoke();
     }

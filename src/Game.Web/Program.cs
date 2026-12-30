@@ -16,5 +16,6 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.
 
 builder.Services.AddScoped<ParStore>();
 builder.Services.AddScoped<ScoreStore>();
+builder.Services.AddScoped<BrowserStorage>();
 
 await builder.Build().RunAsync();

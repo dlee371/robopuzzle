@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject ParStore Pars
 @inject ScoreStore Scores
+@inject BrowserStorage Storage
 
 @if (_level is null)
 {
@@ -40,22 +41,22 @@
     return;
 }
 
+@{ var tutorial = !ShowTutorial ? null : _playback.HasStarted ? Tutorial.Watching : Tutorial.StepFor(_editor.Commands); }
 <div class="game">
     <div class="stage">
+        @if (tutorial is not null)
+        {
+            <TutorialStrip Step="tutorial" OnSkip="HideTutorial" />
+        }
         <DeckView @key="_level.Id" Level="_level" State="_playback.State" RobotAt="_playback.RobotAt"
-                  MoveMilliseconds="_playback.MoveMilliseconds" Disabled="_playback.IsRunning" OnCommand="AddCommand" />
+                  MoveMilliseconds="_playback.MoveMilliseconds" Disabled="_playback.IsRunning" Highlight="tutorial?.Target" OnCommand="AddCommand" />
 
         <div class="bar">
             <div class="controls">
-                @if (_playback.IsRunning)
-                {
-                    <button type="button" class="primary" @onclick="_playback.Pause">Pause</button>
-                }
-                else
-                {
-                    <button type="button" class="primary" disabled="@(_editor.Commands.Count == 0)" @onclick="Play">Play</button>
-                }
-                <button type="button" disabled="@(_playback.IsRunning || _editor.Commands.Count == 0)" @onclick="Step">Step</button>
+                @* One button for both jobs, so keyboard focus stays put when it changes. *@
+                <button type="button" class="primary @(tutorial?.PointsAtPlay == true ? "pointed-at" : "")"
+                        disabled="@(_editor.Commands.Count == 0)" @onclick="PlayOrPause">@(_playback.IsRunning ? "Pause" : "Play")</button>
+                <button type="button" disabled="@(_editor.Commands.Count == 0)" @onclick="Step">Step</button>
                 <button type="button" disabled="@(!_playback.HasStarted)" @onclick="_playback.Reset">Reset</button>
                 <label>
                     Speed
@@ -90,6 +91,10 @@
                 <li>You can't eject a tip that still holds liquid.</li>
                 <li>Finish with every well filled and no tip on the robot.</li>
             </ul>
+            @if (_level.Id == Tutorial.LevelId && !ShowTutorial)
+            {
+                <button type="button" @onclick="RestartTutorial">Show the tutorial</button>
+            }
         </details>
     </aside>
 </div>
@@ -99,12 +104,35 @@
     private Par? _par;
     private RunResult? _comparing;
     private bool _isNewBest;
+    private bool _tutorialOn;
     private ProgramEditor _editor = new();
     private Playback _playback = null!;
 
     [Parameter] public int? Id { get; set; }
 
+    private const string TutorialKey = "lab-robot-puzzle.tutorial-seen";
+
+    /// <summary>The tutorial steps aside once a result is showing.</summary>
+    private bool ShowTutorial =>
+        _tutorialOn && _level?.Id == Tutorial.LevelId && _playback.Result is null;
+
     protected override void OnInitialized() => _playback = new Playback(StateHasChanged);
+
+    protected override async Task OnInitializedAsync() =>
+        _tutorialOn = await Storage.ReadAsync(TutorialKey) is null;
+
+    private Task HideTutorial()
+    {
+        _tutorialOn = false;
+        return Storage.WriteAsync(TutorialKey, "yes");
+    }
+
+    private void RestartTutorial()
+    {
+        _tutorialOn = true;
+        _editor.Clear();
+        _playback.Reset();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -129,8 +157,13 @@
 
     private RunResult Simulate() => Simulator.Run(_level!, _editor.Commands);
 
-    private async Task Play()
+    private async Task PlayOrPause()
     {
+        if (_playback.IsRunning)
+        {
+            _playback.Pause();
+            return;
+        }
         await _playback.PlayAsync(Simulate);
         await SaveIfComplete();
     }
@@ -144,7 +177,8 @@
     private async Task SaveIfComplete()
     {
         if (_playback.Result is not { Outcome: Outcome.Complete } result) return;
-        var isFirst = Scores.BestFor(_level!.Id) is null;
+        if (_level!.Id == Tutorial.LevelId) await HideTutorial();
+        var isFirst = Scores.BestFor(_level.Id) is null;
         _isNewBest = await Scores.RecordAsync(_level.Id, result.Cost) && !isFirst;
     }
 

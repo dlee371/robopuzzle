@@ -1,0 +1,50 @@
+@page "/about"
+<PageTitle>About | Lab Robot Puzzle</PageTitle>
+
+<article class="prose">
+    <h1>About this game</h1>
+    <p>
+        Lab Robot Puzzle is a small game about planning. You give a pipetting robot a list of commands,
+        and it fills a 96-well plate. The goal is to fill every well correctly in the fewest robot seconds.
+    </p>
+    <p class="note">
+        <strong>This is a simplified teaching model, not a simulation of a real instrument.</strong>
+        Don't use its timings or rules to plan real lab work.
+    </p>
+
+    <h2>How the robot finds its best time</h2>
+    <p>Two solvers worked out the pars before the site was published, so your browser never has to.</p>
+    <p>
+        <strong>Levels 1 to 6 are marked "Optimal."</strong> The exact solver always explores the cheapest
+        unfinished plan next. That means the first finished plan it reaches can't be beaten.
+    </p>
+    <p>
+        <strong>Levels 7 and 8 are marked "Best known."</strong> Each extra delivery can double the number of
+        situations to consider, and level 8 has 32 deliveries. So a second solver starts with a simple plan,
+        tries hundreds of thousands of small changes, and keeps what helps. It finds very good plans, but it can't
+        prove that nothing is faster.
+    </p>
+    <p>
+        Every saved plan is replayed through the same rules you play by. The exact solver is also checked against
+        a much simpler one that tries every possible plan on small random levels.
+    </p>
+
+    <h2>What is simplified</h2>
+    <ul>
+        <li>The layout, distances and timings are invented, and every move runs at one constant speed.</li>
+        <li>The robot has a single channel. Many real robots use 8 or 96 tips at once.</li>
+        <li>Volumes are always exact. Real pipetting has small errors, and some liquid stays behind.</li>
+        <li>There's no mixing, no difference between liquids, and no limit on tips or reagents.</li>
+        <li>Contamination is all or nothing, and it only happens when a tip enters a well that already has liquid.</li>
+    </ul>
+
+    <h2>How it was made</h2>
+    <p>
+        The game is written in C# and runs entirely in your browser. AI wrote the code from a detailed design,
+        and automated tests check every rule. Your best times stay on this device, and the game has no accounts or tracking.
+    </p>
+    <p>
+        <a href="https://github.com/dlee371/robopuzzle">Read the code on GitHub</a>, including a log of what went wrong along the way.
+    </p>
+    <p><a href="level/1">Play level 1</a></p>
+</article>

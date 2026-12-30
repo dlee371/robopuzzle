@@ -4,23 +4,25 @@
     {
         <circle r="@Radius" class="well-unused" />
     }
-    else if (Needs.Count == 1)
+    @for (var i = 0; i < Needs.Count; i++)
     {
-        <circle r="@Radius" class="@CssClass(Needs[0])" />
-        @if (Detailed)
+        var delivery = Needs[i];
+        var side = Needs.Count == 1 ? 0 : i == 0 ? -1 : 1;
+        <path d="@Outline(side)" class="@CssClass(delivery)" />
+        @if (Has.Contains(delivery))
         {
-            <g><text y="-2" class="well-label @TextClass(Needs[0])">@Needs[0].Reagent</text></g>
-            <g><text y="13" class="well-volume @TextClass(Needs[0])">@Needs[0].Volume</text></g>
+            <path d="@ReagentPattern.InCircle(delivery.Reagent, Radius, side)" class="pattern" stroke-width="@(Radius / (delivery.Reagent == Reagent.S3 ? 5.0 : 8.0))" />
         }
-    }
-    else
-    {
-        <path d="@HalfCircle(0)" class="@CssClass(Needs[0])" />
-        <path d="@HalfCircle(1)" class="@CssClass(Needs[1])" />
-        @if (Detailed)
+        @if (Detailed && side == 0)
         {
-            <g><text x="-11" y="4" class="well-half @TextClass(Needs[0])">@Needs[0].Reagent</text></g>
-            <g><text x="11" y="4" class="well-half @TextClass(Needs[1])">@Needs[1].Reagent</text></g>
+            <g>
+                <text y="-2" class="well-label @TextClass(delivery)">@delivery.Reagent</text>
+                <text y="13" class="well-volume @TextClass(delivery)">@delivery.Volume</text>
+            </g>
+        }
+        else if (Detailed)
+        {
+            <g><text x="@(11 * side)" y="4" class="well-half @TextClass(delivery)">@delivery.Reagent</text></g>
         }
     }
 </g>
@@ -33,8 +35,16 @@
     [Parameter, EditorRequired] public IReadOnlyList<Delivery> Needs { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyCollection<Delivery> Has { get; set; } = [];
 
-    /// <summary>SVG path for half a well. A sweep of 0 draws the left half, and 1 draws the right.</summary>
-    private string HalfCircle(int sweep) => $"M0 {-Radius} A{Radius} {Radius} 0 0 {sweep} 0 {Radius} Z";
+    /// <summary>SVG path for the left half (-1), the right half (1) or the whole circle (0).</summary>
+    private string Outline(int side)
+    {
+        string Half(int sweep) => $"M0 {-Radius}A{Radius} {Radius} 0 0 {sweep} 0 {Radius}";
+        return side switch
+        {
+            0 => $"{Half(1)}A{Radius} {Radius} 0 0 1 0 {-Radius}Z",
+            _ => $"{Half(side < 0 ? 0 : 1)}Z",
+        };
+    }
 
     private string CssClass(Delivery delivery) =>
         $"{(Has.Contains(delivery) ? "well-filled" : "well-needed")} {delivery.Reagent.ToString().ToLowerInvariant()}";

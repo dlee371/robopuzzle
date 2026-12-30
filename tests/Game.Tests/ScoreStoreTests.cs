@@ -24,7 +24,7 @@ public class ScoreStoreTests
     [Fact]
     public async Task Only_a_faster_time_replaces_the_best()
     {
-        var scores = new ScoreStore(new FakeBrowser());
+        var scores = new ScoreStore(new BrowserStorage(new FakeBrowser()));
         Assert.True(await scores.RecordAsync(1, 20));
         Assert.False(await scores.RecordAsync(1, 20));
         Assert.False(await scores.RecordAsync(1, 25));
@@ -38,9 +38,9 @@ public class ScoreStoreTests
     public async Task Scores_survive_a_new_visit()
     {
         var browser = new FakeBrowser();
-        await new ScoreStore(browser).RecordAsync(3, 33);
+        await new ScoreStore(new BrowserStorage(browser)).RecordAsync(3, 33);
 
-        var nextVisit = new ScoreStore(browser);
+        var nextVisit = new ScoreStore(new BrowserStorage(browser));
         await nextVisit.LoadAsync();
         Assert.Equal(33, nextVisit.BestFor(3));
     }
@@ -48,7 +48,7 @@ public class ScoreStoreTests
     [Fact]
     public async Task Blocked_storage_still_keeps_scores_for_this_visit()
     {
-        var scores = new ScoreStore(new FakeBrowser(blocked: true));
+        var scores = new ScoreStore(new BrowserStorage(new FakeBrowser(blocked: true)));
         await scores.LoadAsync();
         Assert.True(await scores.RecordAsync(1, 17));
         Assert.Equal(17, scores.BestFor(1));
@@ -61,7 +61,7 @@ public class ScoreStoreTests
     [InlineData("""{"one":"two"}""")]
     public async Task Damaged_data_is_ignored(string saved)
     {
-        var scores = new ScoreStore(new FakeBrowser(saved));
+        var scores = new ScoreStore(new BrowserStorage(new FakeBrowser(saved)));
         await scores.LoadAsync();
         Assert.Null(scores.BestFor(1));
     }
