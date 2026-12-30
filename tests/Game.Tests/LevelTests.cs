@@ -39,7 +39,6 @@ public class LevelTests
         var result = Simulator.Run(Get(id), Optimal[id]);
         Assert.Equal(Outcome.Complete, result.Outcome);
         Assert.Equal(par, result.Cost);
-        Assert.Equal(par, Get(id).OptimalPar);
     }
 
     [Theory]
@@ -58,11 +57,8 @@ public class LevelTests
     }
 
     [Fact]
-    public void Levels_are_numbered_1_to_8_and_only_7_and_8_lack_a_proven_par()
-    {
+    public void Levels_are_numbered_1_to_8() =>
         Assert.Equal(Enumerable.Range(1, 8), Levels.All.Select(level => level.Id));
-        Assert.Equal([7, 8], Levels.All.Where(level => level.OptimalPar is null).Select(level => level.Id));
-    }
 
     [Theory]
     [InlineData("A1", S1)]

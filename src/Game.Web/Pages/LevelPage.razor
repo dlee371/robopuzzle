@@ -1,6 +1,7 @@
 @page "/"
 @page "/level/{Id:int}"
 @implements IDisposable
+@inject ParStore Pars
 
 @if (_level is null)
 {
@@ -16,9 +17,9 @@
     <h1>@_level.Id. @_level.Name</h1>
     <p>
         @_level.Teaches.
-        @if (_level.OptimalPar is { } par)
+        @if (_par is not null)
         {
-            <span class="par">Par @par s <em>Optimal</em></span>
+            <span class="par">Par @_par.Cost s <em>@(_par.Kind == ParKind.Optimal ? "Optimal" : "Best known")</em></span>
         }
     </p>
 </div>
@@ -53,7 +54,7 @@
             <RobotStatus State="_playback.State" />
         </div>
 
-        <ResultMessage Level="_level" Result="_playback.Result" />
+        <ResultMessage Level="_level" Par="_par" Result="_playback.Result" />
     </div>
 
     <aside>
@@ -78,6 +79,7 @@
 
 @code {
     private Level? _level;
+    private Par? _par;
     private ProgramEditor _editor = new();
     private Playback _playback = null!;
 
@@ -85,13 +87,18 @@
 
     protected override void OnInitialized() => _playback = new Playback(StateHasChanged);
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         var level = Levels.Find(Id ?? 1);
         if (level == _level) return;
         _level = level;
         _editor = new ProgramEditor();
         _playback.Reset();
+
+        _par = null;
+        if (level is null) return;
+        var par = await Pars.FindAsync(level.Id);
+        if (level == _level) _par = par; // The player may have changed level while this loaded.
     }
 
     private void AddCommand(Command command)

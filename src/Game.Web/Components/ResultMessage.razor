@@ -5,9 +5,9 @@
         case Outcome.Complete:
             <div class="message good">
                 <strong>Level complete in @Result.Cost seconds.</strong>
-                @if (Level.OptimalPar is { } par)
+                @if (Par is not null)
                 {
-                    <span>@(Result.Cost <= par ? "That's the fastest possible." : $"The fastest possible is {par}. Can you find it?")</span>
+                    <span>@Comparison(Result.Cost, Par)</span>
                 }
                 @if (Levels.Find(Level.Id + 1) is { } next)
                 {
@@ -32,7 +32,17 @@
 
 @code {
     [Parameter, EditorRequired] public Level Level { get; set; } = null!;
+    [Parameter] public Par? Par { get; set; }
     [Parameter] public RunResult? Result { get; set; }
+
+    private static string Comparison(int cost, Par par) => (par.Kind, cost - par.Cost) switch
+    {
+        (_, < 0) => $"You beat the robot! Its best was {par.Cost}.",
+        (ParKind.Optimal, 0) => "That's the fastest possible.",
+        (ParKind.Optimal, _) => $"The fastest possible is {par.Cost}. Can you find it?",
+        (_, 0) => "That matches the robot's best.",
+        _ => $"The robot's best is {par.Cost}. Can you match it?",
+    };
 
     private string MissingText
     {
