@@ -88,6 +88,3 @@ The screens themselves were checked by hand in a browser, not by automated tests
 ## Future ideas
 
 Multi-channel pipettes, serial dilutions, a level editor, leaderboards, accounts, sound, AI features and real lab data.
-
-## What I learned
-
