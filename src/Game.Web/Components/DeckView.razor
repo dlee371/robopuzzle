@@ -1,0 +1,166 @@
+@* The robot deck. The drawing is SVG, with real HTML buttons laid over it so that
+   keyboards and screen readers work without extra code. *@
+<div class="deck">
+    <svg viewBox="0 0 @Width @Height" aria-hidden="true">
+        <rect x="108" y="26" width="756" height="490" rx="14" class="plate" />
+        @for (var column = 1; column <= Well.ColumnCount; column++)
+        {
+            <g><text x="@CenterX(column + 1)" y="17" class="axis">@column</text></g>
+        }
+        @for (var row = 0; row < Well.RowCount; row++)
+        {
+            <g><text x="126" y="@(CenterY(row) + 5)" class="axis">@((char)('A' + row))</text></g>
+        }
+        @foreach (var well in AllWells)
+        {
+            <WellGraphic X="CenterX(well.Column + 1)" Y="CenterY(well.Row)" Radius="24" Detailed="true"
+                         Needs="NeedsOf(well)" Has="State.ContentsOf(Level, well).ToArray()" />
+        }
+
+        <g transform="translate(@CenterX(0) @CenterY(0))">
+            <rect x="-42" y="-25" width="84" height="50" rx="9" class="station" />
+            <text y="5" class="station-label">Tips</text>
+        </g>
+        @foreach (var reagent in Enum.GetValues<Reagent>())
+        {
+            var used = Level.Deliveries.Any(d => d.Reagent == reagent);
+            <g transform="translate(@CenterX(0) @CenterY(Deck.Source(reagent).Y))" class="@(used ? "" : "unused")">
+                <rect x="-42" y="-25" width="84" height="50" rx="9" class="source @reagent.ToString().ToLowerInvariant()" />
+                <text y="5" class="station-label on-fill">@reagent</text>
+            </g>
+        }
+        <g transform="translate(@CenterX(0) @CenterY(7))">
+            <rect x="-42" y="-25" width="84" height="50" rx="9" class="station" />
+            <text y="5" class="station-label">Waste</text>
+        </g>
+
+        <g class="robot" style="transform: translate(@(CenterX(RobotAt.X))px, @(CenterY(RobotAt.Y))px); transition-duration: @(MoveMilliseconds)ms">
+            <rect x="-29" y="-29" width="58" height="58" rx="15" class="robot-head" />
+            @if (State.Tip is { } tip)
+            {
+                <g transform="translate(23 -23)">
+                    <circle r="12" class="robot-tip @TipClass(tip)" />
+                    @if (tip.IsContaminated)
+                    {
+                        <path d="M-5 -5 L5 5 M5 -5 L-5 5" class="contaminated-mark" />
+                    }
+                </g>
+            }
+        </g>
+    </svg>
+
+    @if (OnCommand.HasDelegate)
+    {
+        <div class="deck-buttons">
+            <button type="button" style="@Place(0, 0, 84, 50)" disabled="@Disabled" aria-label="Pick up tip"
+                    @onclick="() => OnCommand.InvokeAsync(new PickUpTip())"></button>
+            @foreach (var reagent in Enum.GetValues<Reagent>())
+            {
+                <button type="button" style="@Place(0, Deck.Source(reagent).Y, 84, 50)" disabled="@Disabled"
+                        aria-label="@($"Aspirate from {reagent}")" @ref="_sourceButtons[(int)reagent]" @onclick="() => OpenVolume(reagent)"></button>
+            }
+            @* Tab stops only at wells this level uses. The rest still work with a mouse. *@
+            @foreach (var well in AllWells)
+            {
+                <button type="button" class="round" style="@Place(well.Column + 1, well.Row, 50, 50)" disabled="@Disabled"
+                        tabindex="@(NeedsOf(well).Length > 0 ? 0 : -1)" aria-label="@Describe(well)"
+                        @onclick="() => OnCommand.InvokeAsync(new Dispense(well))"></button>
+            }
+            <button type="button" style="@Place(0, 7, 84, 50)" disabled="@Disabled" aria-label="Eject tip into waste"
+                    @onclick="() => OnCommand.InvokeAsync(new EjectTip())"></button>
+
+            @if (_volumeFor is { } source && !Disabled)
+            {
+                <form class="volume-prompt" role="dialog" aria-label="@($"Volume to aspirate from {source}")"
+                      style="top: @(100.0 * (CenterY(Deck.Source(source).Y) - 34) / Height)%"
+                      @onsubmit="AddAspirate" @onkeydown="CloseOnEscape">
+                    <label for="volume">Aspirate from @source</label>
+                    <div class="volume-row">
+                        <input id="volume" type="number" inputmode="numeric" step="1" required
+                               @ref="_volumeInput" @bind="_volume" />
+                        <span>µL</span>
+                        <button type="submit" class="primary">Add</button>
+                        <button type="button" @onclick="CloseVolume">Cancel</button>
+                    </div>
+                </form>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const int Width = 872, Height = 522;
+    private static readonly Well[] AllWells =
+        [.. from row in Enumerable.Range(0, Well.RowCount)
+            from column in Enumerable.Range(1, Well.ColumnCount)
+            select new Well(row, column)];
+
+    private Reagent? _volumeFor;
+    private int? _volume;
+    private bool _focusVolume;
+    private ElementReference _volumeInput;
+
+    // Indexed by reagent, whose values start at 1.
+    private readonly ElementReference[] _sourceButtons = new ElementReference[5];
+
+    [Parameter, EditorRequired] public Level Level { get; set; } = null!;
+    [Parameter, EditorRequired] public GameState State { get; set; } = null!;
+    [Parameter] public Position RobotAt { get; set; }
+    [Parameter] public int MoveMilliseconds { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Leave this unset to show a deck that can't be clicked.</summary>
+    [Parameter] public EventCallback<Command> OnCommand { get; set; }
+
+    private static int CenterX(int x) => 50 + x * 60;
+    private static int CenterY(int y) => 62 + y * 60;
+
+    private static string Place(int x, int y, double width, double height) =>
+        $"left:{100 * (CenterX(x) - width / 2) / Width}%;top:{100 * (CenterY(y) - height / 2) / Height}%;" +
+        $"width:{100 * width / Width}%;height:{100 * height / Height}%";
+
+    private Delivery[] NeedsOf(Well well) =>
+        [.. Level.Deliveries.Where(d => d.Well == well).OrderBy(d => d.Reagent)];
+
+    private string Describe(Well well)
+    {
+        var needs = NeedsOf(well);
+        return needs.Length == 0
+            ? $"Dispense into {well}, not needed"
+            : $"Dispense into {well}, needs {string.Join(" and ", needs.Select(d => $"{d.Volume} µL of {d.Reagent}"))}";
+    }
+
+    private static string TipClass(Tip tip) =>
+        tip.Volume > 0 ? tip.Reagent.ToString()!.ToLowerInvariant() : "empty";
+
+    private void OpenVolume(Reagent reagent)
+    {
+        _volumeFor = reagent;
+        _focusVolume = true;
+    }
+
+    /// <summary>Closes the prompt and returns keyboard focus to the button that opened it.</summary>
+    private async Task CloseVolume()
+    {
+        if (_volumeFor is not { } source) return;
+        _volumeFor = null;
+        await _sourceButtons[(int)source].FocusAsync();
+    }
+
+    private Task CloseOnEscape(KeyboardEventArgs e) =>
+        e.Key == "Escape" ? CloseVolume() : Task.CompletedTask;
+
+    private async Task AddAspirate()
+    {
+        if (_volumeFor is not { } source || _volume is not { } volume) return;
+        await CloseVolume();
+        await OnCommand.InvokeAsync(new Aspirate(source, volume));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusVolume) return;
+        _focusVolume = false;
+        await _volumeInput.FocusAsync();
+    }
+}

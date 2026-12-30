@@ -1,0 +1,47 @@
+@* Announced by screen readers when a run ends. *@
+<div class="result" role="status">
+    @switch (Result?.Outcome)
+    {
+        case Outcome.Complete:
+            <div class="message good">
+                <strong>Level complete in @Result.Cost seconds.</strong>
+                @if (Level.OptimalPar is { } par)
+                {
+                    <span>@(Result.Cost <= par ? "That's the fastest possible." : $"The fastest possible is {par}. Can you find it?")</span>
+                }
+                @if (Levels.Find(Level.Id + 1) is { } next)
+                {
+                    <a href="level/@next.Id">Next: @next.Name</a>
+                }
+            </div>
+            break;
+        case Outcome.Failed:
+            <div class="message bad">
+                <strong>Stopped at command @(Result.FailedIndex + 1).</strong>
+                <span>@Result.Error!.Message</span>
+            </div>
+            break;
+        case Outcome.Incomplete:
+            <div class="message warn">
+                <strong>Not finished yet.</strong>
+                <span>@MissingText</span>
+            </div>
+            break;
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Level Level { get; set; } = null!;
+    [Parameter] public RunResult? Result { get; set; }
+
+    private string MissingText
+    {
+        get
+        {
+            var missing = Result!.Missing;
+            if (missing.Count == 0) return "Every well is filled, but the robot is still holding a tip. Eject it to finish.";
+            var shown = string.Join(", ", missing.Take(4).Select(d => $"{d.Well} needs {d.Volume} µL of {d.Reagent}"));
+            return missing.Count > 4 ? $"{shown}, and {missing.Count - 4} more." : $"{shown}.";
+        }
+    }
+}

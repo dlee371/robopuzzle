@@ -1,0 +1,31 @@
+@* A small picture of the finished plate, with the same information in words. *@
+<section class="panel target">
+    <h2>Target plate</h2>
+    <svg viewBox="0 0 252 172" aria-hidden="true">
+        <rect x="1" y="1" width="250" height="170" rx="8" class="plate" />
+        @for (var row = 0; row < Well.RowCount; row++)
+        {
+            @for (var column = 1; column <= Well.ColumnCount; column++)
+            {
+                var needs = Level.Deliveries.Where(d => d.Well == new Well(row, column)).OrderBy(d => d.Reagent).ToArray();
+                <WellGraphic X="@(16 + (column - 1) * 20)" Y="@(16 + row * 20)" Radius="8" Needs="needs" Has="needs" />
+            }
+        }
+    </svg>
+    <ul>
+        @foreach (var group in Level.Deliveries.GroupBy(d => (d.Reagent, d.Volume)))
+        {
+            <li>
+                <span class="chip @group.Key.Reagent.ToString().ToLowerInvariant()">@group.Key.Reagent</span>
+                @group.Key.Volume µL in @Wells(group.Select(d => d.Well).ToArray())
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Level Level { get; set; } = null!;
+
+    private static string Wells(Well[] wells) =>
+        wells.Length <= 6 ? string.Join(", ", wells) : $"{wells.Length} wells";
+}

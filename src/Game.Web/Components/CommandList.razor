@@ -1,0 +1,70 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="panel program">
+    <div class="panel-head">
+        <h2>Your program</h2>
+        <button type="button" disabled="@(Disabled || !Editor.CanUndo)" @onclick="() => Edit(Editor.Undo)">Undo</button>
+        <button type="button" disabled="@(Disabled || Editor.Commands.Count == 0)" @onclick="() => Edit(Editor.Clear)">Clear</button>
+    </div>
+
+    @if (Editor.Commands.Count == 0)
+    {
+        <p class="empty">No commands yet. Click <strong>Tips</strong> on the deck to begin.</p>
+    }
+    <ol @ref="_list">
+        @for (var i = 0; i < Editor.Commands.Count; i++)
+        {
+            var index = i;
+            var command = Editor.Commands[i];
+            <li class="@RowClass(index)">
+                <span class="number">@(index + 1)</span>
+                <span class="text">@command</span>
+                <button type="button" title="Move up" aria-label="@($"Move command {index + 1} up")"
+                        disabled="@(Disabled || index == 0)" @onclick="() => Edit(() => Editor.Move(index, -1))">↑</button>
+                <button type="button" title="Move down" aria-label="@($"Move command {index + 1} down")"
+                        disabled="@(Disabled || index == Editor.Commands.Count - 1)" @onclick="() => Edit(() => Editor.Move(index, 1))">↓</button>
+                <button type="button" title="Delete" aria-label="@($"Delete command {index + 1}")"
+                        disabled="@Disabled" @onclick="() => Edit(() => Editor.RemoveAt(index))">×</button>
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    private ElementReference _list;
+    private IJSObjectReference? _module;
+    private int _lastCount;
+    private int? _lastShown;
+
+    [Parameter, EditorRequired] public ProgramEditor Editor { get; set; } = null!;
+    [Parameter] public int? ActiveIndex { get; set; }
+    [Parameter] public int? FailedIndex { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnEdited { get; set; }
+
+    private async Task Edit(Action change)
+    {
+        change();
+        await OnEdited.InvokeAsync();
+    }
+
+    private string RowClass(int index) =>
+        index == FailedIndex ? "failed" : index == ActiveIndex ? "active" : "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var count = Editor.Commands.Count;
+        var show = FailedIndex ?? ActiveIndex ?? (count > _lastCount ? count - 1 : null);
+        _lastCount = count;
+        if (show is null || show == _lastShown) { _lastShown = show; return; }
+        _lastShown = show;
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/game.js");
+        await _module.InvokeVoidAsync("revealRow", _list, show);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null) await _module.DisposeAsync();
+    }
+}

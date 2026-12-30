@@ -1,0 +1,108 @@
+@page "/"
+@page "/level/{Id:int}"
+@implements IDisposable
+
+@if (_level is null)
+{
+    <PageTitle>Level not found</PageTitle>
+    <h1>There's no level @Id</h1>
+    <p><a href="level/1">Start at level 1</a></p>
+    return;
+}
+
+<PageTitle>@_level.Name | Lab Robot Puzzle</PageTitle>
+
+<div class="level-head">
+    <h1>@_level.Id. @_level.Name</h1>
+    <p>
+        @_level.Teaches.
+        @if (_level.OptimalPar is { } par)
+        {
+            <span class="par">Par @par s <em>Optimal</em></span>
+        }
+    </p>
+</div>
+
+<div class="game">
+    <div class="stage">
+        <DeckView @key="_level.Id" Level="_level" State="_playback.State" RobotAt="_playback.RobotAt"
+                  MoveMilliseconds="_playback.MoveMilliseconds" Disabled="_playback.IsRunning" OnCommand="AddCommand" />
+
+        <div class="bar">
+            <div class="controls">
+                @if (_playback.IsRunning)
+                {
+                    <button type="button" class="primary" @onclick="_playback.Pause">Pause</button>
+                }
+                else
+                {
+                    <button type="button" class="primary" disabled="@(_editor.Commands.Count == 0)" @onclick="Play">Play</button>
+                }
+                <button type="button" disabled="@(_playback.IsRunning || _editor.Commands.Count == 0)" @onclick="Step">Step</button>
+                <button type="button" disabled="@(!_playback.HasStarted)" @onclick="_playback.Reset">Reset</button>
+                <label>
+                    Speed
+                    <select @bind="_playback.Speed">
+                        <option value="1">1×</option>
+                        <option value="2">2×</option>
+                        <option value="4">4×</option>
+                        <option value="10">10×</option>
+                    </select>
+                </label>
+            </div>
+            <RobotStatus State="_playback.State" />
+        </div>
+
+        <ResultMessage Level="_level" Result="_playback.Result" />
+    </div>
+
+    <aside>
+        <CommandList Editor="_editor" ActiveIndex="_playback.ActiveIndex" FailedIndex="_playback.Result?.FailedIndex"
+                     Disabled="_playback.IsRunning" OnEdited="_playback.Reset" />
+        <TargetPlate Level="_level" />
+        <details class="panel">
+            <summary>Rules and timing</summary>
+            <ul>
+                <li>Click the deck to add commands, then press Play.</li>
+                <li>Moving costs 1 second per square. Diagonal moves count once.</li>
+                <li>Picking up a tip or aspirating takes 2 seconds. Dispensing or ejecting takes 1.</li>
+                <li>A tip holds 200 µL and works with only one reagent.</li>
+                <li>Dispensing gives a well exactly what it needs.</li>
+                <li>Dispensing into a well that already has liquid contaminates the tip, so it can only be ejected.</li>
+                <li>You can't eject a tip that still holds liquid.</li>
+                <li>Finish with every well filled and no tip on the robot.</li>
+            </ul>
+        </details>
+    </aside>
+</div>
+
+@code {
+    private Level? _level;
+    private ProgramEditor _editor = new();
+    private Playback _playback = null!;
+
+    [Parameter] public int? Id { get; set; }
+
+    protected override void OnInitialized() => _playback = new Playback(StateHasChanged);
+
+    protected override void OnParametersSet()
+    {
+        var level = Levels.Find(Id ?? 1);
+        if (level == _level) return;
+        _level = level;
+        _editor = new ProgramEditor();
+        _playback.Reset();
+    }
+
+    private void AddCommand(Command command)
+    {
+        _editor.Add(command);
+        _playback.Reset();
+    }
+
+    private RunResult Simulate() => Simulator.Run(_level!, _editor.Commands);
+    private Task Play() => _playback.PlayAsync(Simulate);
+    private Task Step() => _playback.StepAsync(Simulate);
+
+    public void Dispose() => _playback.Dispose();
+}

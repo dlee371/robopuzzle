@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Game.Core\Game.Core.csproj" />
     <ProjectReference Include="..\..\src\Game.Optimizer\Game.Optimizer.csproj" />
+    <ProjectReference Include="..\..\src\Game.Web\Game.Web.csproj" />
   </ItemGroup>
 
 </Project>

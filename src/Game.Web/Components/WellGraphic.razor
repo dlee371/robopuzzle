@@ -1,0 +1,44 @@
+@* One well. A dashed outline is what it still needs, and a solid fill is what it has. *@
+<g transform="translate(@X @Y)">
+    @if (Needs.Count == 0)
+    {
+        <circle r="@Radius" class="well-unused" />
+    }
+    else if (Needs.Count == 1)
+    {
+        <circle r="@Radius" class="@CssClass(Needs[0])" />
+        @if (Detailed)
+        {
+            <g><text y="-2" class="well-label @TextClass(Needs[0])">@Needs[0].Reagent</text></g>
+            <g><text y="13" class="well-volume @TextClass(Needs[0])">@Needs[0].Volume</text></g>
+        }
+    }
+    else
+    {
+        <path d="@HalfCircle(0)" class="@CssClass(Needs[0])" />
+        <path d="@HalfCircle(1)" class="@CssClass(Needs[1])" />
+        @if (Detailed)
+        {
+            <g><text x="-11" y="4" class="well-half @TextClass(Needs[0])">@Needs[0].Reagent</text></g>
+            <g><text x="11" y="4" class="well-half @TextClass(Needs[1])">@Needs[1].Reagent</text></g>
+        }
+    }
+</g>
+
+@code {
+    [Parameter] public int X { get; set; }
+    [Parameter] public int Y { get; set; }
+    [Parameter] public int Radius { get; set; }
+    [Parameter] public bool Detailed { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Delivery> Needs { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyCollection<Delivery> Has { get; set; } = [];
+
+    /// <summary>SVG path for half a well. A sweep of 0 draws the left half, and 1 draws the right.</summary>
+    private string HalfCircle(int sweep) => $"M0 {-Radius} A{Radius} {Radius} 0 0 {sweep} 0 {Radius} Z";
+
+    private string CssClass(Delivery delivery) =>
+        $"{(Has.Contains(delivery) ? "well-filled" : "well-needed")} {delivery.Reagent.ToString().ToLowerInvariant()}";
+
+    private string TextClass(Delivery delivery) =>
+        Has.Contains(delivery) ? "on-fill" : delivery.Reagent.ToString().ToLowerInvariant();
+}

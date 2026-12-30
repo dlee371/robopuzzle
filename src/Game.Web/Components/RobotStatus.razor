@@ -1,0 +1,32 @@
+<dl class="robot-status">
+    <div>
+        <dt>Robot time</dt>
+        <dd class="time">@State.Cost<small> s</small></dd>
+    </div>
+    <div class="tip-status">
+        <dt>Tip</dt>
+        <dd>
+            @TipText
+            @if (State.Tip is { } tip)
+            {
+                <span class="tip-bar" aria-hidden="true">
+                    <span class="@tip.Reagent?.ToString().ToLowerInvariant()" style="width: @(100.0 * tip.Volume / Simulator.TipCapacity)%"></span>
+                </span>
+            }
+        </dd>
+    </div>
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public GameState State { get; set; } = null!;
+
+    private string TipText => State.Tip switch
+    {
+        null => "None",
+        { IsContaminated: true, Volume: 0 } => "Contaminated, empty",
+        { IsContaminated: true } tip => $"Contaminated, {tip.Volume} µL of {tip.Reagent}",
+        { Reagent: null } => "Fresh, empty",
+        { Volume: 0 } tip => $"Empty, used for {tip.Reagent}",
+        { } tip => $"{tip.Volume} of {Simulator.TipCapacity} µL, {tip.Reagent}",
+    };
+}

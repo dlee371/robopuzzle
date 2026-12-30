@@ -1,2 +1,12 @@
 @inherits LayoutComponentBase
+
+<header class="site-head">
+    <a class="brand" href="">Lab Robot Puzzle</a>
+    <nav aria-label="Levels">
+        @foreach (var level in Levels.All)
+        {
+            <NavLink href="@($"level/{level.Id}")" title="@level.Name" aria-label="@($"Level {level.Id}, {level.Name}")">@level.Id</NavLink>
+        }
+    </nav>
+</header>
 <main>@Body</main>
